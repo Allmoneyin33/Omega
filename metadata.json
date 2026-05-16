@@ -1,0 +1,8 @@
+{
+  "name": "GhostChain Omega - SafeFi",
+  "description": "Real-time, autonomous financial infrastructure product featuring clone bot factory, smart escrow, and Agentic Financial intelligence.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
