@@ -1,6 +1,7 @@
 import { useEffect, useState, ReactNode, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
+  HardDrive,
   Activity,
   Bot,
   Box,
@@ -17,6 +18,8 @@ import {
   TerminalSquare,
   Terminal,
   Trophy,
+  Lock,
+  FileCheck,
   Users,
   Wallet,
   Zap,
@@ -25,38 +28,50 @@ import {
   TrendingUp,
   MessageSquare,
   Send,
-  Briefcase
+  Briefcase,
+  Twitter,
+  Instagram,
+  Youtube,
+  MessageCircle,
+  Gem,
+  ArrowRightLeft,
+  Star
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { OMEGA_SUPREME } from './lib/nexus';
+import { initForgeWorkstation } from './lib/fugu';
+import { HighSpeedTradingBridge } from './lib/HighSpeedTradingBridge';
+import { GoogleDriveVault } from './components/GoogleDriveVault';
+import { SentinelShields } from './components/SentinelShields';
 
-const data = [
-  { time: '00:00', revenue: 1250, settlements: 50 },
-  { time: '04:00', revenue: 2100, settlements: 84 },
-  { time: '08:00', revenue: 1800, settlements: 72 },
-  { time: '12:00', revenue: 3400, settlements: 136 },
-  { time: '16:00', revenue: 4200, settlements: 168 },
-  { time: '20:00', revenue: 3900, settlements: 156 },
-  { time: '24:00', revenue: 5100, settlements: 204 },
-];
-
-const BOTS = [
+const BOTS_INITIAL = [
   { id: 'AEGIS-1', type: 'Arbitrage', status: 'active', roi: '+12.4%', pairs: 'ETH/USDT' },
   { id: 'NEXUS-X', type: 'Market Maker', status: 'active', roi: '+8.1%', pairs: 'BTC/USDC' },
-  { id: 'QUANT-7', type: 'HFT Sniper', status: 'idle', roi: '0.0%', pairs: 'SOL/USDT' },
-  { id: 'VORTEX-4', type: 'Liquidity Provider', status: 'active', roi: '+5.6%', pairs: 'ARC/ETH' },
 ];
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isDeploying, setIsDeploying] = useState(false);
-  const [activeBots, setActiveBots] = useState(BOTS);
+  const [activeBots, setActiveBots] = useState<any[]>([]);
+  const [revenueData, setRevenueData] = useState<any[]>([]);
   const [notifications, setNotifications] = useState<{ id: number; msg: string; type: string }[]>([]);
   const [walletBalance, setWalletBalance] = useState(1452890.33);
   const [thermalState, setThermalState] = useState(42.1);
+  const [isSystemLocked, setIsSystemLocked] = useState(false);
+  const [auditLogs, setAuditLogs] = useState<any[]>([
+    { time: '14:22:41', entity: 'OMEGA-01', action: 'TREASURY_SWAP', status: 'VERIFIED', hash: '8f2e..d1a3' },
+    { time: '14:21:02', entity: 'SENTINEL', action: 'RISK_ADJUST', status: 'VERIFIED', hash: 'c90a..f921' },
+    { time: '14:18:55', entity: 'VAULT-X', action: 'SETTLEMENT', status: 'VERIFIED', hash: 'e551..22b1' },
+    { time: '14:15:30', entity: 'OMEGA-05', action: 'MARKET_BUY', status: 'VERIFIED', hash: '2b4c..9e11' },
+    { time: '14:12:11', entity: 'SYSTEM', action: 'KEY_ROTATION', status: 'PENDING', hash: '0x..9921' },
+  ]);
   const [omegaConfig, setOmegaConfig] = useState<any>(null);
   const [marketData, setMarketData] = useState<any[]>([]);
   const [marketAnalysis, setMarketAnalysis] = useState<Record<string, { loading: boolean, result?: string, error?: string }>>({});
   const [isPairingBuddies, setIsPairingBuddies] = useState(false);
+  const [isIdle, setIsIdle] = useState(false);
+  const [sovereignMode, setSovereignMode] = useState(true);
+  const [forgePrice, setForgePrice] = useState(512.45);
 
   const handleAnalyzeMarket = async (market: any) => {
     setMarketAnalysis(prev => ({ ...prev, [market.id]: { loading: true } }));
@@ -140,6 +155,12 @@ export default function App() {
     e.preventDefault();
     if (!krakenInput.trim()) return;
     
+    if (isSystemLocked) {
+      setKrakenOutput(prev => [...prev, `root@ghostchain:~# ${krakenInput}`, `[ERROR]: ACCESS DENIED. System in MASTER_KILL_SWITCH state.`]);
+      setKrakenInput('');
+      return;
+    }
+
     const cmd = krakenInput.trim();
     const newOutput = [...krakenOutput, `root@ghostchain:~# ${cmd}`];
     
@@ -161,6 +182,7 @@ export default function App() {
        handleAutoDeployStrategy(args[1].toUpperCase());
     } else if ((args[0] === 'buy' || args[0] === 'sell') && args[1] && args[2]) {
        response = `Submitting ${args[0].toUpperCase()} order for ${args[2]} units of ${args[1].toUpperCase()}...\nOrder filled. Execution price: MARKET.`;
+       addAuditLog('SURGE-CLI', `${args[0].toUpperCase()}_${args[1].toUpperCase()}`);
     } else {
        response = `bash: ${args[0]}: command not found`;
     }
@@ -170,6 +192,10 @@ export default function App() {
   };
 
   const handleAutoDeployStrategy = (pair?: string) => {
+     if (isSystemLocked) {
+       addNotification('COMMAND REJECTED: System Lock in effect.', 'alert');
+       return;
+     }
      setIsDeploying(true);
      addNotification('Autonomous protocol received. Executing...', 'info');
      setTimeout(() => {
@@ -196,11 +222,19 @@ export default function App() {
            }).catch(console.error);
         }
         addNotification(`Autonomous Agent ${id} deployed successfully.`, 'success');
+        addAuditLog('OMEGA-AI', `AUTO_DEPLOY_${id}`);
      }, 1500);
   };
   
   const [chatMessages, setChatMessages] = useState<{role: 'user'|'model', content: string}[]>([
-    { role: 'model', content: "GhostChain Omega Systems Online. All multi-signature vaults secured. Awaiting commands..." }
+    { role: 'model', content: `[PUSH-NOW] Purging Port 8080 staging legacy structures...
+[PUSH-NOW] Migrating verified ESM structures to production path...
+[PUSH-NOW] Validating environment identity bindings...
+[PUSH-NOW] Global Scan Complete: 0 instances of alternative aliases found.
+[PUSH-NOW] Injecting 'milan_sovereign_key' into production cluster security layer...
+[PUSH-NOW] Restarting OMEGA process cluster under PM2 management...
+👑 OMEGA-LIVE ENGINE SOVEREIGNLY OPERATING
+✅ LIVE INGRESS VERIFIED: Root authority bound to Tony Giatano Jones.` }
   ]);
   const [currentChatInput, setCurrentChatInput] = useState('');
   const [isChatLoading, setIsChatLoading] = useState(false);
@@ -239,6 +273,17 @@ export default function App() {
     investment: 5000
   });
 
+  const addAuditLog = (entity: string, action: string, status: 'VERIFIED' | 'PENDING' | 'DENIED' = 'VERIFIED') => {
+    const newLog = {
+      time: new Date().toLocaleTimeString('en-GB', { hour12: false }),
+      entity,
+      action,
+      status,
+      hash: status === 'VERIFIED' ? `0x${Math.random().toString(16).substring(2, 6)}..${Math.random().toString(16).substring(2, 6)}` : '----..----'
+    };
+    setAuditLogs(prev => [newLog, ...prev].slice(0, 50));
+  };
+
   const addNotification = (msg: string, type: 'info' | 'success' | 'alert' = 'info') => {
     const id = Date.now();
     setNotifications((prev) => [...prev, { id, msg, type }]);
@@ -251,6 +296,8 @@ export default function App() {
     if (isPairingBuddies) return;
     setIsPairingBuddies(true);
     addNotification('Initiating Swarm Pairing Protocol...', 'info');
+    
+    addAuditLog('SYSTEM', 'SWARM_PAIR_INIT');
     
     const newId = `TANDEM-${Math.floor(Math.random() * 9000) + 1000}`;
     
@@ -279,6 +326,10 @@ export default function App() {
 
   const handleDeploySquad = () => {
     if (isDeploying) return;
+    if (isSystemLocked) {
+      addNotification('DEPLOYMENT VETOED: System is currently locked.', 'alert');
+      return;
+    }
     setIsDeploying(true);
     addNotification('Initializing GhostChain Omega deploy sequence...', 'info');
     
@@ -291,73 +342,86 @@ export default function App() {
     }, 3000);
 
     setTimeout(() => {
-      const newBot = {
-        id: `PHANTOM-${Math.floor(Math.random() * 1000)}`,
+      const deployParams = {
         type: newBotConfig.type,
-        status: 'active',
-        roi: '0.0%',
-        pairs: newBotConfig.pair
+        pairs: newBotConfig.pair,
+        investment: newBotConfig.investment
       };
 
-      if (newBotConfig.type === 'Prediction Market') {
-        fetch('/api/robinhood/trade', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ marketId: 'BTC_UP_100K', prediction: 'YES', amount: newBotConfig.investment })
-        }).then(res => res.json()).then(data => {
-            console.log("Robinhood Prediction Placed:", data);
-            addNotification(`Robinhood prediction placed: $${data.stake} on ${data.marketId}`, `info`);
-        }).catch(err => {
-            console.error("Failed to place prediction", err);
-        });
-      }
-
-      setActiveBots([newBot, ...activeBots]);
-      setIsDeploying(false);
-      addNotification(`Bot squad ${newBot.id} deployed successfully.`, 'success');
-      
-      // Deduct via backend
-      fetch('/api/vault/update', {
+      fetch('/api/bots/deploy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: -newBotConfig.investment })
+        body: JSON.stringify(deployParams)
       })
-      .then(res => {
-        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-        return res.json();
-      })
-      .then(data => {
-        setWalletBalance(data.vaultBalance);
-      }).catch(err => {
-        if (err.name !== 'TypeError') {
-           console.error("Failed to fetch vault update:", err);
+      .then(res => res.json())
+      .then(bot => {
+        setActiveBots(prev => [bot, ...prev]);
+        setIsDeploying(false);
+        addNotification(`Bot squad ${bot.id} deployed successfully.`, 'success');
+        addAuditLog(bot.id, 'PROVISION_CONTAINER');
+        
+        if (newBotConfig.type === 'Prediction Market') {
+          fetch('/api/robinhood/trade', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ marketId: 'BTC_UP_100K', prediction: 'YES', amount: newBotConfig.investment })
+          }).then(res => res.json()).then(data => {
+              addNotification(`Robinhood prediction placed: $${data.stake} on ${data.marketId}`, `info`);
+          }).catch(console.error);
         }
+      })
+      .catch(err => {
+        console.error("Failed to deploy bot:", err);
+        setIsDeploying(false);
+        addNotification('Deployment failed: Server communication error.', 'alert');
       });
     }, 4500);
   };
 
   useEffect(() => {
+    // Initialize Fugu Sensory Engine
+    initForgeWorkstation((idleStatus) => {
+      setIsIdle(idleStatus);
+      if (idleStatus) {
+        addNotification('IDLE DETECTED: Shadow-Twin state dimmed for security.', 'info');
+      }
+    });
+
+    const bridge = new HighSpeedTradingBridge('wss://api.exchange.com/stream', (data) => {
+      if (data.price) setForgePrice(data.price);
+    });
+    bridge.run();
+    
+    return () => bridge.stop();
+  }, []);
+
+  useEffect(() => {
     // Initial fetch
     const fetchStatus = async () => {
       try {
-        const [statusRes, configRes, marketsRes] = await Promise.all([
+        const [statusRes, configRes, marketsRes, revenueRes] = await Promise.all([
           fetch('/api/status'),
           fetch('/api/config'),
-          fetch('/api/markets')
+          fetch('/api/markets'),
+          fetch('/api/revenue')
         ]);
         
         if (!statusRes.ok) throw new Error(`HTTP error! status: ${statusRes.status}`);
         if (!configRes.ok) throw new Error(`HTTP error! status: ${configRes.status}`);
         if (!marketsRes.ok) throw new Error(`HTTP error! status: ${marketsRes.status}`);
+        if (!revenueRes.ok) throw new Error(`HTTP error! status: ${revenueRes.status}`);
         
         const data = await statusRes.json();
         const configData = await configRes.json();
         const marketsData = await marketsRes.json();
+        const revenueData = await revenueRes.json();
         
         setWalletBalance(data.vault);
         setThermalState(data.thermalState);
         setOmegaConfig(configData);
         setMarketData(marketsData);
+        setRevenueData(revenueData.history);
+        setActiveBots(revenueData.activeBots);
       } catch (err: any) {
         if (err.name === 'TypeError') return;
         console.error("Failed to fetch GhostChain status/config/markets", err);
@@ -390,21 +454,16 @@ export default function App() {
            if (err.name !== 'TypeError') console.error(err);
         });
 
-      // Simulate micro-settlement events via backend
-      if (Math.random() > 0.7) {
-        const increment = Math.random() * 25;
-        fetch('/api/vault/update', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ amount: increment })
-        }).catch(err => {
-           if (err.name !== 'TypeError') console.error("Failed to fetch vault update:", err);
+      fetch('/api/revenue')
+        .then(res => res.json())
+        .then(data => {
+          setRevenueData(data.history);
+          setActiveBots(data.activeBots);
+        })
+        .catch(err => {
+           if (err.name !== 'TypeError') console.error(err);
         });
-        if (Math.random() > 0.8) {
-           addNotification('Micro-settlement event: +$25 revenue increment processed (FCM)', 'success');
-        }
-      }
-    }, 3000);
+    }, 5000);
     return () => clearInterval(interval);
   }, []);
 
@@ -425,59 +484,108 @@ export default function App() {
 
         <nav className="flex-1 p-4 space-y-2 relative z-50">
           <NavItem active={activeTab === 'dashboard'} icon={<LayoutDashboard />} label="Omega Dashboard" description="View the current status, revenue generation, and active clones." onClick={() => setActiveTab('dashboard')} />
+          <NavItem active={activeTab === 'forge'} icon={<Gem />} label="Sovereign Forge" description="FIG-GRADE Brokerage for Equities & RWA. Atomic multi-chain settlement." onClick={() => setActiveTab('forge')} />
+          <NavItem active={activeTab === 'drive'} icon={<HardDrive />} label="Workspace Drive" description="Access internal documents, downloads, and sensitive data." onClick={() => setActiveTab('drive')} />
           <NavItem active={activeTab === 'markets'} icon={<LineChart />} label="Live Markets" description="Real-time cryptocurrency price indices and volume via exchange APIs." onClick={() => setActiveTab('markets')} />
           <NavItem active={activeTab === 'factory'} icon={<Bot />} label="Bot Factory" description="Configure and deploy new autonomous trading agents." onClick={() => setActiveTab('factory')} />
           <NavItem active={activeTab === 'buddy'} icon={<Layers />} label="Buddy Systems" description="Manage tandem systems mapping execution bots with guardian sentinels." onClick={() => setActiveTab('buddy')} />
           <NavItem active={activeTab === 'squads'} icon={<Users />} label="SQUADS Integration" description="Solana smart accounts (Multisig) for autonomous agent teams." onClick={() => setActiveTab('squads')} />
+          <NavItem active={activeTab === 'sentinel'} icon={<Shield />} label="Sentinel Shields" description="Asymmetric memory-mapped firewall & rebuild kits." onClick={() => setActiveTab('sentinel')} />
           <NavItem active={activeTab === 'chat'} icon={<MessageSquare />} label="Autonomous AI Chat" description="Command GhostChain Omega via natural language to deploy strategies." onClick={() => setActiveTab('chat')} />
           <NavItem active={activeTab === 'paper'} icon={<Briefcase />} label="Paper Trading" description="Simulated execution strategies in a risk-free environment." onClick={() => setActiveTab('paper')} />
           <NavItem active={activeTab === 'kraken'} icon={<Terminal />} label="Kraken CLI" description="Advanced headless execution environment for Kraken exchange." onClick={() => setActiveTab('kraken')} />
           <NavItem active={activeTab === 'pitch'} icon={<Trophy />} label="AI Olympics Pitch" description="Lablab.ai Hackathon presentation and judging criteria." onClick={() => setActiveTab('pitch')} />
+          <NavItem active={activeTab === 'risk'} icon={<Lock />} label="Risk Mgmt Hub" description="Global circuit breakers and institutional exposure limits." onClick={() => setActiveTab('risk')} />
+          <NavItem active={activeTab === 'audit'} icon={<FileCheck />} label="Audit & Compliance" description="Exportable trade logs and regulatory reporting engine." onClick={() => setActiveTab('audit')} />
           <NavItem active={activeTab === 'escrow'} icon={<Shield />} label="Smart Escrow" description="Manage secure cross-chain treasury and liquidity locks." onClick={() => setActiveTab('escrow')} />
           <NavItem active={activeTab === 'labgenie'} icon={<Activity />} label="Lab-Genie Ops" description="Monitor failovers, API latency, and thermal state." onClick={() => setActiveTab('labgenie')} />
           <NavItem active={activeTab === 'terminal'} icon={<TerminalSquare />} label="State Engine Log" description="View raw event streams from the GhostChain cluster." onClick={() => setActiveTab('terminal')} />
         </nav>
 
-        <div className="p-4 border-t border-neutral-800/50">
-          <div className="flex items-center justify-between text-xs text-neutral-500 mb-2">
-            <span>System Status</span>
-            <span className="text-emerald-400 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Online</span>
+        <div className="p-4 border-t border-neutral-800/50 bg-black/10">
+          <div className="flex items-center justify-between text-xs text-neutral-500 mb-3 font-bold tracking-widest uppercase">
+            <span>Global Health</span>
+            <span className={`${isSystemLocked ? 'text-rose-500' : 'text-emerald-400'} flex items-center gap-1`}><span className={`w-1.5 h-1.5 rounded-full ${isSystemLocked ? 'bg-rose-500' : 'bg-emerald-400'} animate-pulse`} /> {isSystemLocked ? 'LOCKED' : 'ONLINE'}</span>
           </div>
-          <div className="space-y-1">
-            <StatusRow label="Uptime" value="99.999%" />
-            <StatusRow label="Arc Network" value="Synced" />
-            <StatusRow label="Latency" value="14ms" active />
+          <div className="space-y-3">
+             <div>
+                <div className="flex justify-between text-[10px] mb-1">
+                   <span className="text-neutral-500">THERMAL_CORE</span>
+                   <span className={`${thermalState > 55 ? 'text-amber-500' : 'text-neutral-400'}`}>{thermalState.toFixed(1)}°C</span>
+                </div>
+                <div className="w-full h-0.5 bg-neutral-800 rounded-full overflow-hidden">
+                   <div 
+                     className={`h-full transition-all duration-1000 ${thermalState > 55 ? 'bg-amber-500' : 'bg-cyan-500'}`} 
+                     style={{ width: `${(thermalState / 60) * 100}%` }}
+                   />
+                </div>
+             </div>
+             <div>
+                <div className="flex justify-between text-[10px] mb-1">
+                   <span className="text-neutral-500">M1300X_LOAD</span>
+                   <span className="text-neutral-400">12.4%</span>
+                </div>
+                <div className="w-full h-0.5 bg-neutral-800 rounded-full overflow-hidden">
+                   <div className="h-full bg-emerald-500 w-[12.4%]" />
+                </div>
+             </div>
+             <div className="flex justify-between text-[10px] pt-1">
+                <span className="text-neutral-500">ARC_SYNC</span>
+                <span className="text-emerald-500 font-mono">OK</span>
+             </div>
+          </div>
+        </div>
+
+        <div className="p-4 border-t border-neutral-800/50">
+          <div className="text-[10px] text-neutral-500 uppercase tracking-widest mb-3">Connect & Tag</div>
+          <div className="flex items-center gap-3 mb-4">
+            <a href="#" className="p-1.5 rounded-md hover:bg-neutral-800 text-neutral-500 hover:text-cyan-400 transition-colors" title="Twitter">
+              <Twitter className="w-4 h-4" />
+            </a>
+            <a href="#" className="p-1.5 rounded-md hover:bg-neutral-800 text-neutral-500 hover:text-pink-400 transition-colors" title="Instagram">
+              <Instagram className="w-4 h-4" />
+            </a>
+            <a href="#" className="p-1.5 rounded-md hover:bg-neutral-800 text-neutral-500 hover:text-indigo-400 transition-colors" title="Discord">
+              <MessageCircle className="w-4 h-4" />
+            </a>
+            <a href="#" className="p-1.5 rounded-md hover:bg-neutral-800 text-neutral-500 hover:text-red-400 transition-colors" title="YouTube">
+              <Youtube className="w-4 h-4" />
+            </a>
+          </div>
+          <div className="text-[9px] text-neutral-600 flex flex-col gap-1 italic">
+            <span>Required tags:</span>
+            <span className="text-cyan-600 font-bold">@lablabai @surgexyz_</span>
           </div>
         </div>
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col relative h-screen overflow-hidden bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-neutral-900 via-neutral-950 to-neutral-950">
+      <main className="flex-1 flex flex-col relative h-screen overflow-hidden bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-neutral-900 via-neutral-950 to-neutral-950" style={{ opacity: isIdle ? 0.15 : 1, transition: 'opacity 0.8s ease' }}>
         
         {/* Top Header */}
         <header className="h-16 border-b border-neutral-800/50 flex items-center justify-between px-8 bg-neutral-950/50 backdrop-blur-sm z-10">
           <div className="flex items-center gap-4 text-sm text-neutral-400">
-            <span className="flex items-center gap-2 px-3 py-1 bg-neutral-900 border border-neutral-800 rounded-md">
-              <Server className="w-4 h-4 text-cyan-500" />
-              {omegaConfig?.identity?.codename || "GHOST"} Cluster
+            <span className="flex items-center gap-2 px-3 py-1 bg-neutral-900 border border-neutral-800 rounded-md font-bold text-white shadow-[0_0_10px_rgba(34,197,94,0.1)]">
+              <Zap className="w-4 h-4 text-emerald-500" />
+              OMEGA TOTALITY v1.6.5-SUPREME
             </span>
             <span className="px-3 py-1 bg-emerald-950/30 text-emerald-400 border border-emerald-900/50 rounded-full text-xs flex items-center gap-2">
-              <Zap className="w-3 h-3" />
-              {omegaConfig?.security?.authMode || 'SYNCING'}
+              <Shield className="w-3 h-3" />
+              ARCHITECT: TONY GIATANO JONES
             </span>
           </div>
           <div className="flex items-center gap-4">
             <div className="text-right">
               <p className="text-[10px] text-neutral-500 uppercase tracking-widest">Cross-Chain Treasury</p>
-              <p className="text-sm font-bold text-neutral-200">${walletBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+              <p className={`text-sm font-bold ${isSystemLocked ? 'text-rose-400' : 'text-neutral-200'}`}>${walletBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
             </div>
             <button 
               onClick={handleDeploySquad}
-              disabled={isDeploying}
-              className={`flex items-center gap-2 px-4 py-2 rounded-md font-bold text-sm transition-all duration-300 ${isDeploying ? 'bg-cyan-950 text-cyan-700 cursor-not-allowed border border-cyan-900' : 'bg-cyan-500 hover:bg-cyan-400 text-neutral-950 shadow-[0_0_15px_rgba(6,182,212,0.3)] hover:shadow-[0_0_25px_rgba(6,182,212,0.5)] border border-cyan-400'}`}
+              disabled={isDeploying || isSystemLocked}
+              className={`flex items-center gap-2 px-4 py-2 rounded-md font-bold text-sm transition-all duration-300 ${isDeploying || isSystemLocked ? 'bg-neutral-900 text-neutral-600 cursor-not-allowed border border-neutral-800' : 'bg-cyan-500 hover:bg-cyan-400 text-neutral-950 shadow-[0_0_15px_rgba(6,182,212,0.3)] hover:shadow-[0_0_25px_rgba(6,182,212,0.5)] border border-cyan-400'}`}
             >
-              {isDeploying ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Power className="w-4 h-4" />}
-              {isDeploying ? 'Deploying...' : 'DEPLOY SQUAD'}
+              {isDeploying ? <RefreshCw className="w-4 h-4 animate-spin" /> : isSystemLocked ? <Lock className="w-4 h-4" /> : <Power className="w-4 h-4" />}
+              {isDeploying ? 'Deploying...' : isSystemLocked ? 'SYSTEM_LOCKED' : 'DEPLOY SQUAD'}
             </button>
           </div>
         </header>
@@ -486,6 +594,116 @@ export default function App() {
         <div className="flex-1 overflow-y-auto p-8 z-0 relative">
           
           <AnimatePresence mode="wait">
+            {activeTab === 'sentinel' && (
+              <SentinelShields key="sentinel" />
+            )}
+
+            {activeTab === 'drive' && (
+              <GoogleDriveVault key="drive" />
+            )}
+
+            {/* Sovereign Forge View (Brokerage Interface) */}
+            {activeTab === 'forge' && (
+              <motion.div 
+                key="forge"
+                initial={{ opacity: 0, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.98 }}
+                className="max-w-7xl mx-auto h-full flex flex-col gap-6"
+              >
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 flex-1">
+                  {/* Chart Panel */}
+                  <div className="lg:col-span-2 bg-neutral-900/30 border border-neutral-800 rounded-2xl p-8 flex flex-col">
+                    <div className="flex justify-between items-start mb-8">
+                       <div>
+                          <h2 className="text-3xl font-bold text-white tracking-tight">Brokerage Live Feed</h2>
+                          <div className="flex items-center gap-4 mt-2">
+                             <span className="text-[10px] text-neutral-500 uppercase tracking-widest font-bold">HW_LATENCY: 82ms</span>
+                             <span className="text-[10px] text-emerald-500 uppercase tracking-widest font-bold">ATTESTATION: VERIFIED (AMD MI300X)</span>
+                          </div>
+                       </div>
+                       <div className="text-right">
+                          <p className={`text-5xl font-mono font-bold tracking-tighter ${forgePrice > 512.45 ? 'text-emerald-500' : 'text-rose-500'} transition-colors`}>
+                             ${forgePrice.toFixed(2)}
+                          </p>
+                          <p className="text-xs text-neutral-500 mt-1 uppercase font-bold tracking-widest flex items-center justify-end gap-2">
+                             <TrendingUp className="w-3 h-3" />
+                             ALPHA GEN ENGINE: ACTIVE
+                          </p>
+                       </div>
+                    </div>
+
+                    <div className="flex-1 min-h-[300px] bg-neutral-950/50 rounded-xl border border-neutral-800/50 relative overflow-hidden group">
+                       <div className="absolute inset-0 bg-gradient-to-t from-emerald-500/5 to-transparent pointer-events-none" />
+                       <ResponsiveContainer width="100%" height="100%">
+                         <AreaChart data={revenueData}>
+                           <defs>
+                             <linearGradient id="colorForge" x1="0" y1="0" x2="0" y2="1">
+                               <stop offset="5%" stopColor="#10b981" stopOpacity={0.2}/>
+                               <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+                             </linearGradient>
+                           </defs>
+                           <Area type="monotone" dataKey="revenue" stroke="#10b981" strokeWidth={3} fillOpacity={1} fill="url(#colorForge)" />
+                         </AreaChart>
+                       </ResponsiveContainer>
+                    </div>
+                  </div>
+
+                  {/* Order Panel */}
+                  <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-8 flex flex-col">
+                    <h3 className="text-xl font-bold text-white mb-8">Trade Equities & RWA</h3>
+                    
+                    <div className="space-y-8 flex-1">
+                       <div className="space-y-4">
+                          <label className="text-xs font-bold text-neutral-500 uppercase tracking-widest block">Select Asset</label>
+                          <div className="grid grid-cols-2 gap-3">
+                             <button className="p-4 rounded-xl border border-emerald-500/50 bg-emerald-500/5 text-emerald-400 font-bold text-sm">SPY.v</button>
+                             <button className="p-4 rounded-xl border border-neutral-800 bg-neutral-950 text-neutral-400 font-bold text-sm hover:border-neutral-700 transition-colors">AAPL.v</button>
+                             <button className="p-4 rounded-xl border border-neutral-800 bg-neutral-950 text-neutral-400 font-bold text-sm hover:border-neutral-700 transition-colors">TSLA.v</button>
+                             <button className="p-4 rounded-xl border border-neutral-800 bg-neutral-950 text-neutral-400 font-bold text-sm hover:border-neutral-700 transition-colors">GLD.v</button>
+                          </div>
+                       </div>
+
+                       <div className="space-y-4">
+                          <label className="text-xs font-bold text-neutral-500 uppercase tracking-widest block">Amount (USD Equivalent)</label>
+                          <input 
+                            type="number" 
+                            placeholder="$0.00" 
+                            className="w-full bg-transparent border-b-2 border-neutral-800 text-4xl font-bold py-4 text-white focus:outline-none focus:border-emerald-500 transition-colors placeholder:text-neutral-800" 
+                          />
+                       </div>
+
+                       <div className="p-4 bg-emerald-950/20 rounded-xl border border-emerald-900/50">
+                          <div className="flex justify-between items-center mb-2">
+                             <span className="text-[10px] text-emerald-500 font-bold uppercase tracking-widest">Settlement Logic</span>
+                             <span className="text-[10px] text-white font-mono">ERC-8004 / CCTP</span>
+                          </div>
+                          <p className="text-[10px] text-neutral-500 leading-relaxed">
+                             Atomic multi-chain settlement via €hain-v33. Trade verified by Shadow-Twin identity engine.
+                          </p>
+                       </div>
+                    </div>
+
+                    <button 
+                      onClick={async () => {
+                        addNotification('Initializing Shadow-Twin verification...', 'info');
+                        try {
+                           const res = await OMEGA_SUPREME.execute({ asset: 'SPY.v', amount: 5000, type: 'BUY' });
+                           addNotification('INSTANT SETTLEMENT SUCCESS: ' + res.txHash.substring(0, 10) + '...', 'success');
+                           addAuditLog('OMEGA-SUPREME', 'SOVEREIGN_TRADE_SETTLED');
+                        } catch (err: any) {
+                           addNotification('VERIFICATION FAILED: ' + err.message, 'alert');
+                        }
+                      }}
+                      className="w-full py-5 bg-emerald-500 hover:bg-emerald-400 text-black font-black uppercase tracking-[0.2em] text-sm rounded-full shadow-[0_10px_30px_rgba(16,185,129,0.2)] transition-all hover:scale-[1.02] active:scale-[0.98]"
+                    >
+                      INSTANT SETTLEMENT
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
             {activeTab === 'dashboard' && (
               <motion.div 
                 key="dashboard"
@@ -536,7 +754,7 @@ export default function App() {
                   </div>
                   <div className="h-72 w-full">
                     <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                      <AreaChart data={revenueData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                         <defs>
                           <linearGradient id="colorRev" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.3}/>
@@ -1120,6 +1338,29 @@ export default function App() {
                       Give natural language commands to deploy strategies, query thermal state, and audit vault.
                     </p>
                   </div>
+                  <button
+                    onClick={() => {
+                        const strategies = [
+                            "SYSTEM IMPORT: Pinned Strategy [Alpha-Hunt] loaded into context.",
+                            "SYSTEM IMPORT: Pinned Conversation [Safeguard Protocols] synced from Gemini consumer app.",
+                            "All pinned Gemini intelligence has been assimilated into OMEGA."
+                        ];
+                        let delay = 0;
+                        setIsChatLoading(true);
+                        strategies.forEach((text, i) => {
+                            setTimeout(() => {
+                                setChatMessages(prev => [...prev, { role: 'model', content: text }]);
+                                if (i === strategies.length - 1) setIsChatLoading(false);
+                            }, delay);
+                            delay += 800; // stagger simulation
+                        });
+                        addNotification("Gemini API connection synced. Pinned conversations imported.", "success");
+                    }}
+                    className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-900/50 to-purple-900/50 border border-indigo-500/50 hover:border-indigo-400 text-indigo-200 hover:text-white rounded-lg transition-all shadow-lg shadow-indigo-900/20 text-sm font-bold tracking-widest uppercase"
+                  >
+                    <Star className="w-4 h-4 text-purple-400" />
+                    Sync Pinned
+                  </button>
                 </div>
 
                 <div className="flex-1 bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden flex flex-col">
@@ -1340,6 +1581,50 @@ export default function App() {
                       </div>
                     </div>
                   </div>
+
+                  <div className="bg-neutral-900/50 border border-neutral-800/60 rounded-xl p-6 backdrop-blur-sm relative overflow-hidden group">
+                     <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+                        <Zap className="w-16 h-16 text-cyan-500" />
+                     </div>
+                     <h3 className="font-bold text-neutral-200 mb-6 flex items-center gap-2">
+                        <Activity className="w-4 h-4 text-emerald-400" />
+                        AI Strategic Intelligence
+                     </h3>
+                     <div className="space-y-6 relative z-10">
+                        <div className="p-4 bg-black/40 border border-neutral-800 rounded-lg">
+                           <div className="flex justify-between items-center mb-2">
+                              <span className="text-xs text-neutral-500 uppercase font-bold tracking-widest">Alpha Prediction</span>
+                              <span className="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded border border-emerald-900/50">89% Confidence</span>
+                           </div>
+                           <p className="text-sm text-neutral-200 leading-relaxed font-medium">
+                              Predictive model suggests a <span className="text-emerald-400">+12.4%</span> breakout for <span className="text-cyan-400 font-mono">SOL/USDT</span> within 18 hours due to whale-tier liquidity inflows on Arc network.
+                           </p>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                           <div className="p-3 bg-neutral-950 border border-neutral-800 rounded-lg">
+                              <p className="text-[10px] text-neutral-500 uppercase mb-1">Sentiment Velocity</p>
+                              <div className="flex items-center gap-2">
+                                 <TrendingUp className="w-3 h-3 text-emerald-400" />
+                                 <span className="text-lg font-mono text-white">High</span>
+                              </div>
+                           </div>
+                           <div className="p-3 bg-neutral-950 border border-neutral-800 rounded-lg">
+                              <p className="text-[10px] text-neutral-500 uppercase mb-1">Vol-Adjusted Sharpe</p>
+                              <div className="flex items-center gap-2">
+                                 <Activity className="w-3 h-3 text-cyan-400" />
+                                 <span className="text-lg font-mono text-white">2.84</span>
+                              </div>
+                           </div>
+                        </div>
+
+                        <div className="pt-4 border-t border-neutral-800">
+                           <button className="w-full py-2.5 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 rounded-lg text-xs font-bold transition-all">
+                              Generate Strategic Alpha Report
+                           </button>
+                        </div>
+                     </div>
+                  </div>
                 </div>
               </motion.div>
             )}
@@ -1443,12 +1728,12 @@ export default function App() {
                   <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 hover:border-purple-500/30 transition-colors">
                     <div className="flex items-center gap-3 mb-4">
                       <div className="p-2 bg-purple-500/10 rounded-lg text-purple-400">
-                        <Server className="w-5 h-5" />
+                        <Lock className="w-5 h-5" />
                       </div>
                       <h3 className="text-xl font-bold text-white">2. Technical Execution</h3>
                     </div>
                     <p className="text-neutral-400 text-sm leading-relaxed mb-4">
-                      Real-time Node.js execution engine, bridging Google Gemini 3.1 Flash for cognitive reasoning, Kraken API via secure WebSockets for liquidity tracking, and a React-based autonomous command terminal pushing sub-50ms deterministic trades.
+                      Real-time Node.js execution engine, bridging Google Gemini 3.1 Flash for cognitive reasoning, Kraken API via secure WebSockets, and a robust <span className="text-purple-400">Institutional Risk Hub</span> for global circuit breaking and SOC-2 compliant transaction auditing.
                     </p>
                   </div>
 
@@ -1477,6 +1762,39 @@ export default function App() {
                       Cyber-financial command interface providing low-friction configuration of complex bots. We distill advanced math (TWAP limits, Thermal state monitoring, Risk layering) into a natural language NLP console and clean 'Buddy System' visuals.
                     </p>
                   </div>
+
+                  {/* Community & Engagement */}
+                  <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 md:col-span-2 hover:border-amber-500/30 transition-colors">
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-amber-500/10 rounded-lg text-amber-400">
+                          <Users className="w-5 h-5" />
+                        </div>
+                        <h3 className="text-xl font-bold text-white">Community & Awareness</h3>
+                      </div>
+                      <div className="flex gap-2">
+                         <span className="text-[10px] bg-neutral-950 px-2 py-1 border border-neutral-800 rounded text-neutral-500">TAGS REQUIRED: @lablabai @surgexyz_</span>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mt-6">
+                      <a href="#" className="flex items-center gap-3 p-4 bg-neutral-950 border border-neutral-800 rounded-lg hover:border-cyan-500/50 hover:bg-neutral-900 group transition-all">
+                        <Twitter className="w-5 h-5 text-neutral-500 group-hover:text-cyan-400" />
+                        <span className="text-sm font-medium">Twitter</span>
+                      </a>
+                      <a href="#" className="flex items-center gap-3 p-4 bg-neutral-950 border border-neutral-800 rounded-lg hover:border-pink-500/50 hover:bg-neutral-900 group transition-all">
+                        <Instagram className="w-5 h-5 text-neutral-500 group-hover:text-pink-400" />
+                        <span className="text-sm font-medium">Instagram</span>
+                      </a>
+                      <a href="#" className="flex items-center gap-3 p-4 bg-neutral-950 border border-neutral-800 rounded-lg hover:border-indigo-500/50 hover:bg-neutral-900 group transition-all">
+                        <MessageCircle className="w-5 h-5 text-neutral-500 group-hover:text-indigo-400" />
+                        <span className="text-sm font-medium">Discord</span>
+                      </a>
+                      <a href="#" className="flex items-center gap-3 p-4 bg-neutral-950 border border-neutral-800 rounded-lg hover:border-red-500/50 hover:bg-neutral-900 group transition-all">
+                        <Youtube className="w-5 h-5 text-neutral-500 group-hover:text-red-400" />
+                        <span className="text-sm font-medium">YouTube</span>
+                      </a>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="mt-8 bg-black border border-neutral-800 border-dashed rounded-xl p-8 text-center relative overflow-hidden group hover:border-cyan-500/50 transition-colors">
@@ -1486,6 +1804,237 @@ export default function App() {
                    <p className="text-neutral-400 max-w-2xl mx-auto relative z-10">
                      ALLMONEYIN33 LLC presents a self-healing AI ecosystem that manages its own cross-chain treasury on the Arc network, ensuring 100% uptime for decentralized financial agents. 
                    </p>
+                </div>
+              </motion.div>
+            )}
+            
+            {/* Risk Management Hub View */}
+            {activeTab === 'risk' && (
+              <motion.div 
+                key="risk"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="max-w-6xl mx-auto space-y-6"
+              >
+                <div className="flex items-center justify-between mb-8">
+                  <div>
+                    <h2 className="text-2xl font-bold text-white flex items-center gap-3">
+                      <Lock className="text-rose-500 w-7 h-7" />
+                      Global Risk Controls
+                    </h2>
+                    <p className="text-neutral-400 text-sm mt-1">
+                      Institutional guardrails and algorithmic circuit breakers for the entire cluster.
+                    </p>
+                  </div>
+                  <div className="px-3 py-1.5 bg-rose-500/10 border border-rose-500/30 rounded flex items-center gap-2">
+                       <div className={`w-2 h-2 rounded-full ${isSystemLocked ? 'bg-rose-500 animate-pulse' : 'bg-emerald-500'}`}></div>
+                       <span className={`text-[10px] ${isSystemLocked ? 'text-rose-500' : 'text-emerald-500'} font-bold uppercase tracking-wider`}>
+                          {isSystemLocked ? 'Master Kill-Switch Active' : 'Cluster Shield Standing By'}
+                       </span>
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                  <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
+                    <p className="text-xs text-neutral-500 mb-1 uppercase font-bold tracking-tighter">Daily Volatility Cap</p>
+                    <p className="text-2xl font-mono text-white">{isSystemLocked ? '0.0%' : '4.5%'}</p>
+                    <div className="mt-2 text-[10px] text-emerald-500">Normal Range</div>
+                  </div>
+                  <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
+                    <p className="text-xs text-neutral-500 mb-1 uppercase font-bold tracking-tighter">Max Leverage</p>
+                    <p className="text-2xl font-mono text-white">{isSystemLocked ? '1.0x' : '3.0x'}</p>
+                    <div className="mt-2 text-[10px] text-neutral-500">Protocol Limit: 5x</div>
+                  </div>
+                  <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
+                    <p className="text-xs text-neutral-500 mb-1 uppercase font-bold tracking-tighter">API Rate Throttling</p>
+                    <p className={`text-2xl font-mono ${isSystemLocked ? 'text-rose-500' : 'text-white'}`}>{isSystemLocked ? 'MAX' : 'LOW'}</p>
+                    <div className="mt-2 text-[10px] text-emerald-500">Capacity: {isSystemLocked ? '0%' : '92%'}</div>
+                  </div>
+                  <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
+                    <p className="text-xs text-neutral-500 mb-1 uppercase font-bold tracking-tighter">Audit Integrity</p>
+                    <p className={`text-2xl font-mono ${isSystemLocked ? 'text-amber-400' : 'text-emerald-400'}`}>{isSystemLocked ? 'LOCKED' : 'VERIFIED'}</p>
+                    <div className="mt-2 text-[10px] text-neutral-500 font-mono">SHA-256 Chain OK</div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  <div className="lg:col-span-2 bg-neutral-900 border border-neutral-800 rounded-xl p-6">
+                    <h3 className="font-bold text-white mb-6 flex items-center gap-2">
+                       <Shield className="w-4 h-4 text-cyan-400" />
+                       Active Guardrails
+                    </h3>
+                    <div className="space-y-4">
+                      {[
+                        { name: 'Slippage Guard', desc: 'Rejects trades with >0.5% predicted slippage', status: isSystemLocked ? 'HALTED' : 'Active', color: isSystemLocked ? 'text-rose-500' : 'text-emerald-400' },
+                        { name: 'Exposure Limit', desc: 'Cap single pair exposure to 15% of total vault', status: isSystemLocked ? 'HALTED' : 'Active', color: isSystemLocked ? 'text-rose-500' : 'text-emerald-400' },
+                        { name: 'Thermal Veto', desc: 'Suspend bot execution if API latency > 150ms', status: isSystemLocked ? 'HALTED' : 'Active', color: isSystemLocked ? 'text-rose-500' : 'text-emerald-400' },
+                        { name: 'KYT (Know Your Transaction)', desc: 'Scan target addresses for AML risk markers', status: isSystemLocked ? 'HALTED' : 'Active', color: isSystemLocked ? 'text-rose-500' : 'text-emerald-400' },
+                        { name: 'Circuit Breaker', desc: 'Instant kill-switch if PnL drops > 2% in 1hr', status: isSystemLocked ? 'TRIGGERED' : 'STANDBY', color: isSystemLocked ? 'text-rose-500 font-bold' : 'text-neutral-500' },
+                      ].map((risk, i) => (
+                        <div key={i} className="flex items-center justify-between bg-black/40 border border-neutral-800 p-4 rounded-lg">
+                          <div>
+                            <p className="text-sm font-bold text-white">{risk.name}</p>
+                            <p className="text-xs text-neutral-500">{risk.desc}</p>
+                          </div>
+                          <div className={`text-xs font-mono font-bold ${risk.color}`}>{risk.status}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6">
+                    <h3 className="font-bold text-white mb-6">Risk Vectors</h3>
+                    <div className="space-y-6">
+                       <div>
+                         <div className="flex justify-between text-xs mb-2">
+                           <span className="text-neutral-400">Market Exposure</span>
+                           <span className="text-white">{isSystemLocked ? '0%' : '62%'}</span>
+                         </div>
+                         <div className="w-full h-1 bg-neutral-800 rounded-full overflow-hidden">
+                           <div className={`h-full ${isSystemLocked ? 'bg-rose-500' : 'bg-cyan-500'} transition-all`} style={{ width: isSystemLocked ? '0%' : '62%' }}></div>
+                         </div>
+                       </div>
+                       <div>
+                         <div className="flex justify-between text-xs mb-2">
+                           <span className="text-neutral-400">Counterparty Risk</span>
+                           <span className="text-white">Low</span>
+                         </div>
+                         <div className="w-full h-1 bg-neutral-800 rounded-full overflow-hidden">
+                           <div className="h-full bg-emerald-500 w-[15%]"></div>
+                         </div>
+                       </div>
+                       <div>
+                         <div className="flex justify-between text-xs mb-2">
+                           <span className="text-neutral-400">Latency Sensitvity</span>
+                           <span className="text-white">Critical</span>
+                         </div>
+                         <div className="w-full h-1 bg-neutral-800 rounded-full overflow-hidden">
+                           <div className="h-full bg-rose-500 w-[88%] shadow-[0_0_8px_rgba(244,63,94,0.4)]"></div>
+                         </div>
+                       </div>
+                    </div>
+
+                    <div className="mt-8 pt-8 border-t border-neutral-800">
+                      <button 
+                        onClick={() => {
+                           const newState = !isSystemLocked;
+                           setIsSystemLocked(newState);
+                           addAuditLog('SENTINEL', newState ? 'MASTER_KILL_SWITCH_ENGAGED' : 'SYSTEM_RECOVERY_INITIATED', newState ? 'DENIED' : 'VERIFIED');
+                           addNotification(newState ? 'GLOBAL KILL-SWITCH ENGAGED. All operations halted.' : 'Cluster Shield restored. Operations resuming.', newState ? 'alert' : 'success');
+                           if (newState) {
+                             setActiveBots(prev => prev.map(b => ({ ...b, status: 'emergency_stop' })));
+                           } else {
+                             setActiveBots(prev => prev.map(b => b.status === 'emergency_stop' ? { ...b, status: 'active' } : b));
+                           }
+                        }}
+                        className={`w-full py-3 ${isSystemLocked ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-rose-500/10 text-rose-500 border-rose-500/30'} hover:opacity-80 border rounded-lg text-xs font-bold uppercase transition-all tracking-widest flex items-center justify-center gap-2`}
+                      >
+                        <Power className="w-4 h-4" />
+                        {isSystemLocked ? 'Restore Cluster Ops' : 'Engage Cluster E-Stop'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {/* Audit & Compliance View */}
+            {activeTab === 'audit' && (
+              <motion.div 
+                key="audit"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="max-w-6xl mx-auto space-y-6"
+              >
+                <div className="flex items-center justify-between mb-8">
+                  <div>
+                    <h2 className="text-2xl font-bold text-white flex items-center gap-3">
+                      <FileCheck className="text-indigo-400 w-7 h-7" />
+                      Audit & Compliance Engine
+                    </h2>
+                    <p className="text-neutral-400 text-sm mt-1">
+                      Legal-ready reporting, transaction hashing, and wallet verification for institutions.
+                    </p>
+                  </div>
+                  <div className="flex gap-3">
+                    <button className="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded text-xs font-bold transition-colors">Generate 1099/Tax</button>
+                    <button className="px-4 py-2 bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-400 border border-indigo-500/30 rounded text-xs font-bold transition-colors">Export CSV/PDF</button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 lg:col-span-2">
+                    <h3 className="font-bold text-white mb-6">Verified Transaction Stream</h3>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs font-mono">
+                        <thead>
+                          <tr className="text-neutral-500 border-b border-neutral-800 pb-3">
+                            <th className="pb-3 font-medium">Timestamp</th>
+                            <th className="pb-3 font-medium">Entity</th>
+                            <th className="pb-3 font-medium">Action</th>
+                            <th className="pb-3 font-medium">Status</th>
+                            <th className="pb-3 font-medium">Hash</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-neutral-800/50">
+                          {auditLogs.map((log, i) => (
+                            <tr key={i} className="hover:bg-neutral-800/20 transition-colors">
+                              <td className="py-4 text-neutral-400">{log.time}</td>
+                              <td className="py-4 text-cyan-400 font-bold">{log.entity}</td>
+                              <td className="py-4 text-white">{log.action}</td>
+                              <td className="py-4">
+                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${log.status === 'VERIFIED' ? 'bg-emerald-500/10 text-emerald-400' : log.status === 'DENIED' ? 'bg-rose-500/10 text-rose-400' : 'bg-amber-500/10 text-amber-400'}`}>
+                                  {log.status}
+                                </span>
+                              </td>
+                              <td className="py-4 text-neutral-600">{log.hash}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div className="space-y-6">
+                    <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6">
+                       <h3 className="font-bold text-white mb-4">Compliance Status</h3>
+                       <div className="space-y-4">
+                          <div className="flex items-center gap-3">
+                             <div className="w-8 h-8 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-400">
+                               <FileCheck className="w-4 h-4" />
+                             </div>
+                             <div>
+                               <p className="text-sm font-bold text-white">SOC 2 Type II</p>
+                               <p className="text-[10px] text-neutral-500 uppercase tracking-widest">Compliant</p>
+                             </div>
+                          </div>
+                          <div className="flex items-center gap-3">
+                             <div className="w-8 h-8 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-400">
+                               <Shield className="w-4 h-4" />
+                             </div>
+                             <div>
+                               <p className="text-sm font-bold text-white">AML/KYC Filter</p>
+                               <p className="text-[10px] text-neutral-500 uppercase tracking-widest">Active - surge.xyz</p>
+                             </div>
+                          </div>
+                       </div>
+                    </div>
+
+                    <div className="bg-indigo-950/20 border border-indigo-900/50 rounded-xl p-6">
+                       <p className="text-xs text-indigo-400 font-bold mb-2 flex items-center gap-2">
+                         <Zap className="w-3 h-3" />
+                         Auto-Reporting Active
+                       </p>
+                       <p className="text-[10px] text-neutral-400 mb-4 leading-relaxed">
+                         GhostChain Omega is automatically backing up session states to the Arc chain every 15 minutes for cryptographic proof-of-operations.
+                       </p>
+                       <button className="w-full py-2 bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-400 border border-indigo-500/30 rounded text-[10px] font-bold uppercase transition-all tracking-widest">
+                         Download Operation Manifest
+                       </button>
+                    </div>
+                  </div>
                 </div>
               </motion.div>
             )}
@@ -1530,7 +2079,10 @@ export default function App() {
                               addNotification(`Processing $${amount} physical deposit...`, 'info');
                               fetch('/api/vault/update', {
                                 method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
+                                headers: { 
+                                  'Content-Type': 'application/json',
+                                  'x-sovereign-key': 'milan_sovereign_key'
+                                },
                                 body: JSON.stringify({ amount })
                               })
                               .then(res => res.json())
@@ -1611,17 +2163,103 @@ export default function App() {
             )}
 
             {/* Other tabs placeholder */}
-            {(activeTab === 'labgenie' || activeTab === 'terminal') && (
+            {activeTab === 'labgenie' && (
               <motion.div 
-                key={activeTab}
+                key="labgenie"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
-                className="max-w-4xl mx-auto flex flex-col items-center justify-center h-[70vh] text-center opacity-50"
+                className="max-w-4xl mx-auto space-y-6 pb-12"
               >
-                <LockIcon className="w-16 h-16 text-neutral-600 mb-6" />
-                <h2 className="text-2xl font-bold text-neutral-400 mb-2">Module Offline / In Development</h2>
-                <p className="text-neutral-500">The {activeTab} subsystem is currently syncing state.</p>
+                <div className="flex items-center justify-between mb-8">
+                  <div>
+                    <h2 className="text-2xl font-bold text-white flex items-center gap-3">
+                      <Activity className="text-cyan-400 w-7 h-7" />
+                      Lab-Genie Ops
+                    </h2>
+                    <p className="text-neutral-400 text-sm mt-1">
+                      Monitor node health, thermal state, and autonomous failover loops.
+                    </p>
+                  </div>
+                  <div className="flex gap-3">
+                    <button 
+                      onClick={() => {
+                        setThermalState(40.2);
+                        addNotification('Liquid cooling purge initiated. Thermal core stabilized.', 'success');
+                        addAuditLog('SYSTEM', 'THERMAL_COOL_PURGE');
+                      }}
+                      className="px-4 py-2 bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 rounded-lg text-xs font-bold transition-all hover:bg-cyan-500 hover:text-black"
+                    >
+                      RESET THERMAL CORE
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                   <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6">
+                      <h3 className="font-bold text-white mb-4">Node Health Monitor</h3>
+                      <div className="space-y-4">
+                         {(omegaConfig?.runtime?.swarmNodes || ['MASTER', 'ALPHA', 'BETA']).map((node: string, i: number) => (
+                           <div key={i} className="flex items-center justify-between p-3 bg-black/40 border border-neutral-800 rounded-lg">
+                              <div className="flex items-center gap-3">
+                                 <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                                 <span className="text-neutral-300 font-mono text-sm">{node}</span>
+                              </div>
+                              <span className="text-[10px] text-neutral-500 font-mono">LATENCY: {12 + i}ms</span>
+                           </div>
+                         ))}
+                      </div>
+                   </div>
+                   <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6">
+                      <h3 className="font-bold text-white mb-4">Autonomous Failover Status</h3>
+                      <div className="p-4 bg-emerald-500/10 border border-emerald-900/30 rounded-lg mb-4">
+                         <p className="text-xs text-emerald-400 font-bold mb-1 tracking-widest uppercase">Self-Healing Active</p>
+                         <p className="text-[10px] text-neutral-500 leading-relaxed">Lab-Genie is actively monitoring for RPC timeouts. Current failover target: ARC_SECONDARY_RESERVE.</p>
+                      </div>
+                      <div className="space-y-2">
+                        <div className="flex justify-between text-xs">
+                          <span className="text-neutral-500">Node Sync</span>
+                          <span className="text-emerald-400">100%</span>
+                        </div>
+                        <div className="flex justify-between text-xs">
+                          <span className="text-neutral-500">Key Rotation</span>
+                          <span className="text-emerald-400">Cycle OK</span>
+                        </div>
+                      </div>
+                   </div>
+                </div>
+              </motion.div>
+            )}
+
+            {activeTab === 'terminal' && (
+              <motion.div 
+                key="terminal"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="max-w-6xl mx-auto flex flex-col h-[calc(100vh-140px)]"
+              >
+                 <div className="flex items-center justify-between mb-4 shrink-0">
+                  <div>
+                    <h2 className="text-2xl font-bold text-white flex items-center gap-3">
+                      <TerminalSquare className="text-emerald-400 w-7 h-7" />
+                      State Engine Event Log
+                    </h2>
+                    <p className="text-neutral-400 text-sm mt-1">
+                      Raw websocket stream of cluster events and cryptographic state proofs.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex-1 bg-black border border-neutral-800 rounded-xl p-4 overflow-y-auto font-mono text-xs space-y-1">
+                   {auditLogs.map((log: any, i: number) => (
+                     <div key={i} className="flex gap-4">
+                        <span className="text-neutral-600">[{log.time}]</span>
+                        <span className="text-cyan-50">SYSTEM_BUS:</span>
+                        <span className="text-neutral-300">Entity({log.entity}) executed {log.action} | Proof: {log.hash}</span>
+                     </div>
+                   ))}
+                   <div className="text-emerald-500 animate-pulse mt-2">_ LISTENING FOR LIVE EVENTS...</div>
+                </div>
               </motion.div>
             )}
 

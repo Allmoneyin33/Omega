@@ -1,0 +1,8 @@
+google-generativeai
+playwright
+stripe
+firebase-admin
+python-dotenv
+psutil
+httpx
+gitpython
